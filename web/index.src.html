@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="sr-Latn-ME"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SKUB sintisajzer</title>
+<meta name="claude:search" content="SKUB is a playable glitch drum synth and step sequencer in the browser: five starved-CMOS voices, eight tracks up to 64 steps, probability, ratchets, 200 user preset slots, MIDI keyboard recording, randomize, MIDI clock sync, factory and user presets. Red enamel panel with a dark sequencer that draws each step's voltage curve. Also called a malfunction groovebox or drum machine.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;800&display=swap">
+<style>
+/* 19 inch x 6U rack panel: 482.6 x 266.7 mm = 1.81. The panel is laid out once at 1520 x 840 and scaled to the window. */
+:root{color-scheme:light;--red:#e5533a;--deep:#c23d27;--ink:#1b0d0a;--cream:#ffe6cc;--mint:#8ff0d0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}body{margin:0;background:#120907;color:var(--ink);font:500 17px/1.25 "Saira Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+#view{height:100%;overflow:auto;display:grid}#fit{margin:auto;position:relative;overflow:hidden}
+#rack{width:1520px;height:840px;transform-origin:0 0;position:relative;background:linear-gradient(#ee6048,var(--red) 90px);display:grid;grid-template-rows:64px minmax(0,1fr) 296px;padding:0 44px;box-shadow:inset 0 2px 0 #ffffff55,inset 0 -3px 0 #0005}
+#rack>i{position:absolute;width:26px;height:16px;border-radius:9px;background:#120907;box-shadow:0 1px 0 #ffffff55}#rack>i::after{content:"";position:absolute;inset:-2px 3px;width:20px;height:20px;border-radius:50%;background:linear-gradient(45deg,transparent 45%,#3b3532 45% 55%,transparent 55%),radial-gradient(circle at 35% 28%,#fff,#b9b2ac 45%,#756d67);box-shadow:0 2px 3px #0008}
+button,select,input{font:inherit;color:inherit}button,select,input[type=number],input:not([type]){height:38px;border:2px solid var(--ink);border-radius:5px;background:transparent;padding:0 10px}
+button{cursor:pointer;font-weight:600;white-space:nowrap}button:hover{background:#1b0d0a22}button[aria-pressed=true]{background:var(--ink);color:var(--cream)}button:disabled{opacity:.45;cursor:default}
+select{background:var(--red)}option{background:#fff;color:#1b0d0a}:focus-visible{outline:3px solid #fff;outline-offset:1px}canvas{display:block}label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div id="view"><div id="fit"><main id="rack"><i style="left:9px;top:26px"></i><i style="left:9px;bottom:26px"></i><i style="right:9px;top:26px"></i><i style="right:9px;bottom:26px"></i>
+<style>
+.bar{display:flex;gap:16px;align-items:center;justify-content:space-between}h1{font-size:42px;line-height:1;font-weight:800;margin:0;letter-spacing:-.01em}.grp{display:flex;gap:5px;align-items:center}
+#run,#rnd{box-shadow:0 3px 0 var(--ink)}#run{width:78px;background:var(--ink);color:var(--cream)}#run[aria-pressed=true]{background:var(--mint);color:var(--ink)}#rnd{background:var(--cream);font-weight:800;font-size:18px}:is(#run,#rnd):active{transform:translateY(2px);box-shadow:none}
+#bpm{width:78px;font-weight:600}#pos{width:34px;font-weight:600;font-variant-numeric:tabular-nums}#sync{width:104px}#midiin{width:112px}#edit select{height:34px;padding:0 4px}#rec::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--ink);margin-right:6px}#rec[aria-pressed=true]{background:#fff;color:#a80f0f}#rec[aria-pressed=true]::before{background:#d60f0f}#lock{font-size:15px;max-width:96px;line-height:1.05}#lock:empty{display:none}#rmode{width:136px}#pname{width:196px;text-align:left;background:var(--ink);color:var(--cream);overflow:hidden;text-overflow:ellipsis}#prev,#next{padding:0;width:32px}
+#synchelp{position:absolute;z-index:6;top:62px;left:44px;right:44px;margin:0;background:var(--ink);color:var(--cream);padding:10px 14px;border-radius:0 0 6px 6px}
+#presets{position:absolute;z-index:5;top:62px;right:44px;width:1240px;max-height:640px;overflow:auto;background:var(--cream);border-radius:0 0 8px 8px;padding:16px;box-shadow:0 14px 30px #000a}
+#presets .row{display:flex;gap:8px;margin-bottom:12px}#saveform{display:flex;gap:6px;flex:1}#newname{flex:1;background:#fff}
+#upages{margin-bottom:8px}#plist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.slot{justify-content:flex-start!important}.slot small{opacity:.65;font-variant-numeric:tabular-nums}.empty b{font-weight:500;opacity:.45}.empty{border-style:dashed!important}.pi b{white-space:nowrap}.pi{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;text-align:left;border-color:#1b0d0a40}.pi b{overflow:hidden;text-overflow:ellipsis}.pi small{font-size:14px}
+.file{border:2px solid var(--ink);border-radius:5px;height:38px;padding:0 10px;font-weight:600;cursor:pointer}.file input{position:absolute;opacity:0;width:1px}
+</style>
+<div class="bar"><h1>SKUB</h1>
+ <div class="grp"><button id="run">Pusti</button><button id="reset" title="Sve trake na prvi korak">Reset</button><span id="pos">–</span></div>
+ <div class="grp"><input id="bpm" type="number" min="10" max="500" step="0.1" aria-label="Tempo BPM"><button id="tap">Tap</button></div>
+ <div class="grp"><label>Sync <select id="sync"><option value="0">Interni</option><option value="1">DAW (MIDI)</option></select></label><span id="lock"></span></div>
+ <div class="grp"><button id="rnd" title="Taster R">Randomize</button><select id="rmode" aria-label="Šta se nasumično mijenja"><option value="pat">novi patern</option><option value="evo">evolucija</option><option value="snd">samo zvuk</option><option value="all">sve</option></select></div>
+ <div class="grp"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
+ <div class="grp"><button id="prev" aria-label="Prethodni preset">‹</button><button id="pname" aria-expanded="false">Preset</button><button id="next" aria-label="Sljedeći preset">›</button></div>
+</div>
+<p id="synchelp" hidden></p>
+<div id="presets" hidden><div class="row"><button id="tf">Factory</button><button id="tu">User</button><form id="saveform"><input id="newname" maxlength="40" placeholder="Ime novog preseta" aria-label="Ime novog preseta"><button>Sačuvaj</button></form><button id="over" title="Snimi preko učitanog user preseta">Prepiši</button><button id="ren">Preimenuj</button><button id="del">Obriši</button><button id="exp">Izvezi</button><label class="file">Uvezi<input id="imp" type="file" accept=".json,application/json"></label></div><div id="upages" class="grp" hidden></div><div id="plist"></div></div>
+<style>
+#mid{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) 456px;gap:16px;min-height:0}
+#seq{background:var(--ink);color:var(--cream);border-radius:8px;padding:10px 12px;display:grid;grid-template-rows:auto auto minmax(0,1fr);box-shadow:inset 0 3px 10px #000,0 1px 0 #ffffff45}#seq :is(button,select){border-color:#ffe6cc55;height:34px}#seq button[aria-pressed=true]{background:var(--cream);color:var(--ink)}#seq select{background:var(--ink)}
+.top{display:flex;gap:12px;align-items:center;margin-bottom:6px}#ptns,#pages{display:flex;gap:4px}#ptns button{width:34px;padding:0}#ptns .full{border-color:var(--cream)}#ptns .arm{border-style:dashed}#pages{margin-left:auto}#chainv{overflow:hidden;white-space:nowrap}#chainv span{padding:0 4px}#chainv .on{background:var(--mint);color:var(--ink);border-radius:3px}
+#ruler{display:grid;grid-template-columns:repeat(16,1fr);margin:0 0 2px 158px;font-size:15px;line-height:1}#ruler span{padding-left:3px;font-weight:800}
+#lanes{display:grid;grid-template-rows:repeat(8,minmax(0,1fr));gap:4px;min-height:0}.lane{display:grid;grid-template-columns:116px 32px 1fr;gap:5px;min-height:0}
+#seq .lane button{height:100%}.head{display:flex;align-items:center;gap:7px;border-color:transparent!important;padding:0 7px;color:var(--c)}.head small{margin-left:auto;opacity:.8;font-size:15px}.head.cur{background:#ffffff1f!important;border-color:var(--c)!important}
+.mute{padding:0!important;opacity:.75}#seq .mute[aria-pressed=true]{background:var(--red);color:#fff;opacity:1}.muted .cells{opacity:.35}.led{width:9px;height:9px;border-radius:50%;background:var(--c);opacity:.15;flex:none}
+.cells{position:relative;display:grid;grid-template-columns:repeat(16,1fr);min-height:0}.cells canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.cell{border:0!important;border-radius:4px;padding:0;margin:0 1px;background:linear-gradient(#472820,#371c15);box-shadow:inset 0 1px 0 #ffffff1f}.cell.alt{background:linear-gradient(#321b15,#27130e)}#seq .cell:hover{background:#5d352a}#seq .cell[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,#1b0d0a)}
+#seq .cell.out{background:#22110d;box-shadow:none}#seq .cell.now{background:var(--red)}#seq .cell.now[aria-pressed=true]{background:color-mix(in srgb,var(--c) 55%,var(--red))}.cell.sel{outline:2px solid #fff;outline-offset:-1px;z-index:2}
+</style>
+<div id="mid"><section id="seq" aria-label="Sekvencer">
+<div class="top"><select id="bank" aria-label="Banka"></select><div id="ptns" role="group" aria-label="Paterni"></div><button id="store">Upiši u…</button><button id="chain">Lanac</button><div id="chainv"></div><div id="pages" role="group" aria-label="Stranice koraka"></div></div>
+<div id="ruler"></div><div id="lanes"></div></section>
+<style>
+#edit{display:flex;flex-direction:column;justify-content:space-between;gap:6px}#edit .grp{justify-content:space-between}#what{font-size:19px}
+#big{width:100%;flex:1;min-height:60px;height:60px;background:var(--ink);border-radius:8px;box-shadow:inset 0 3px 8px #000,0 1px 0 #ffffff45}#ins{display:flex;justify-content:space-between}
+.knob{width:57px;text-align:center;touch-action:none;cursor:ns-resize;border-radius:6px;user-select:none;-webkit-user-select:none;font-weight:600;line-height:1.1}.knob output{display:block;font-size:15px;font-weight:500;white-space:nowrap}.knob span{display:block}
+.face{width:50px;height:50px;margin:2px auto 3px;border-radius:50%;position:relative;background:conic-gradient(from -135deg,var(--c,#ffe6cc) var(--v),#1b0d0a66 var(--v) 75%,transparent 75%)}.face::before{content:"";position:absolute;inset:5px;border-radius:50%;background:radial-gradient(circle at 50% 22%,#74503f,#2f1913 45%,#170b08 75%);box-shadow:0 0 0 2px #1b0d0a,0 3px 5px #0007}.face::after{content:"";position:absolute;left:calc(50% - 1.5px);top:10px;width:3px;height:14px;border-radius:2px;background:#fff;transform-origin:50% 15px;transform:rotate(var(--a))}.idle .face{opacity:.45}
+#edit :is(button,input[type=number]){height:34px;padding:0 8px}#edit input[type=number]{width:58px}#slew{width:76px;accent-color:var(--ink)}
+</style>
+<section id="edit" aria-label="Korak i traka"><div class="grp"><b id="what"></b><button id="ctl" title="Taster C">CTL ALL</button></div>
+<canvas id="big" aria-label="Naponska kriva koraka"></canvas><div id="ins"></div>
+<div class="grp"><button id="rec" aria-pressed="false">REC</button><select id="kmode" aria-label="Šta note sviraju"><option value="1">Note: traka</option><option value="2">Note: bubnjevi</option><option value="3">Note: kanali 1–5</option></select><button id="midib">Poveži MIDI</button><select id="midiin" hidden aria-label="MIDI ulaz"></select><button id="pck" aria-pressed="false" title="Sviraj na tastaturi računara">PC tasteri</button></div>
+<div class="grp"><span class="grp"><button id="pickb" aria-pressed="false">Biraj više</button><button id="allb">Svi aktivni</button></span><span id="ctlbox" class="grp" hidden><button id="ctlrst">Poništi</button><button id="ctlcmt">Upiši u patern</button></span></div>
+<div class="grp"><b id="tname"></b><label>Dužina <input id="len" type="number" min="1" max="64"></label><label>Slew <input id="slew" type="range" min="0" max="1" step="0.01"></label><label title="Globalna dužina paterna">Glob. <input id="glb" type="number" min="0" max="64" placeholder="off"></label></div>
+<div class="grp"><span>Kopiraj</span><button id="cps">korak</button><button id="cpt">traku</button><button id="cpp">patern</button><button id="paste" disabled>Zalijepi</button><button id="clear">Očisti</button></div></section></div>
+<style>
+#voices{display:grid;grid-template-rows:minmax(0,1fr);min-height:0;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;color:#fff;padding:14px 0 18px}#voices :is(select,button){height:32px}#voices select{background:#a93521}
+.voice{display:grid;grid-template:auto auto 1fr auto auto/auto minmax(0,1fr);gap:6px 10px;background:linear-gradient(#b93a25,#a43320);border-radius:8px;padding:10px;box-shadow:inset 0 1px 0 #ffffff40,0 2px 0 #1b0d0a66}.voice>*{grid-column:2}.strip{display:contents}
+.fader{grid-column:1;grid-row:1/-1;display:flex;gap:5px;width:43px;height:0;min-height:100%}.meter{width:6px;background:var(--ink);border-radius:3px;position:relative;overflow:hidden}.meter i{position:absolute;bottom:0;left:0;right:0;height:0;background:var(--c)}
+#voices .hit{background:linear-gradient(#38201a,#1b0d0a);color:var(--c);border:0;box-shadow:inset 0 1px 0 #ffffff33,0 3px 0 #0d0504}#voices .hit:active{transform:translateY(2px);box-shadow:none;background:var(--c);color:var(--ink)}.voice small{font-size:15px;text-align:center;line-height:1}
+.fader input{-webkit-appearance:none;appearance:none;writing-mode:vertical-lr;direction:rtl;width:32px;height:100%;margin:0;cursor:ns-resize;touch-action:none;background:linear-gradient(90deg,transparent 13px,var(--ink) 13px 19px,transparent 19px)}
+.fader input::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:22px;border-radius:4px;background:linear-gradient(#5a3a30,#2a1611 45%,var(--c) 45% 55%,#2a1611 55%,#150a07);box-shadow:0 3px 4px #0006}.fader input::-moz-range-thumb{width:32px;height:22px;border-radius:4px;border:0;background:linear-gradient(#5a3a30,#2a1611 45%,var(--c) 45% 55%,#2a1611 55%,#150a07)}
+.two{grid-column:2;display:flex;justify-content:space-around;align-items:center}.sw{display:flex;gap:8px}.seg{display:flex;flex:1}.seg button{flex:1;border-radius:0;margin-left:-2px;padding:0}.seg button:first-child{border-radius:5px 0 0 5px;margin:0}.seg button:last-child{border-radius:0 5px 5px 0}
+.pt select{flex:1;padding:0 4px}.voice.mst{display:flex;flex-direction:column;justify-content:space-between}#master{display:grid;justify-items:center}#master .face{width:58px;height:58px}#master .face::after{height:16px;transform-origin:50% 19px}#routes{display:grid;gap:6px}#routes .pt{display:grid;grid-template-columns:78px 1fr}
+#toast{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--cream);padding:10px 18px;border-radius:6px;border:2px solid var(--cream);visibility:hidden;z-index:9}#toast.on{visibility:visible}
+</style>
+<div id="voices"></div>
+<div id="toast" role="status"></div></main></div></div>
+<script type="text/plain" id="wasm">__WASM__</script><script type="text/plain" id="worklet">__WORKLET__</script>
+<script>
+/*PRESETS*/
+/*APP*/
+</script></body></html>

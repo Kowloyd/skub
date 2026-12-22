@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.22)
+if(APPLE)
+  set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")   # one universal binary for Apple Silicon and Intel
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
+endif()
+project(SKUB VERSION 0.1.0 LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+option(SKUB_WEB_UI "Build the window. OFF gives a plugin without it, for machines that lack WebKit." ON)
+include(FetchContent)
+FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.15 GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(JUCE)
+set(FORMATS VST3)
+if(SKUB_WEB_UI)
+  list(APPEND FORMATS Standalone)
+endif()
+if(APPLE)
+  list(APPEND FORMATS AU)
+endif()
+juce_add_plugin(SKUB PRODUCT_NAME "SKUB" COMPANY_NAME "SKUB" BUNDLE_ID "com.skub.skub"
+  PLUGIN_MANUFACTURER_CODE Skub PLUGIN_CODE Skb1 FORMATS ${FORMATS}
+  IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_WEB_BROWSER ${SKUB_WEB_UI} NEEDS_WEBVIEW2 ${SKUB_WEB_UI})
+juce_add_binary_data(SkubUI HEADER_NAME SkubUI.h NAMESPACE SkubUI SOURCES ../dist/SKUB.html)
+target_sources(SKUB PRIVATE Plugin.cpp)
+target_include_directories(SKUB PRIVATE ../core)
+target_compile_definitions(SKUB PUBLIC JUCE_WEB_BROWSER=$<BOOL:${SKUB_WEB_UI}> SKUB_WEB_UI=$<BOOL:${SKUB_WEB_UI}> JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
+if(MSVC)
+  target_compile_options(SKUB PRIVATE /fp:precise)
+else()
+  target_compile_options(SKUB PRIVATE -ffp-contract=off)   # keeps the sound bit-identical to the browser build
+endif()
+target_link_libraries(SKUB PRIVATE SkubUI juce::juce_audio_utils juce::juce_gui_extra
+  PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
