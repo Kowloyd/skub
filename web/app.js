@@ -48,7 +48,7 @@ function show(s){status=s;s.at=performance.now();if(running!==!!s.running){runni
   for(let t=0;t<TR;t++){leds[t].style.opacity=.15+.85*cl(s.level[t]);if(t<5)vleds[t].style.height=cl(s.level[t])*100+'%';
     const i=s.running&&s.pos>=0&&Math.floor(s.step[t]/16)===page?s.step[t]%16:-1;if(lastHead[t]!==i){cells[t][lastHead[t]]?.classList.remove('now');cells[t][i]?.classList.add('now');lastHead[t]=i}}
   $('pos').textContent=s.running?Math.floor(Math.max(0,s.pos)/16)+1+'.'+(Math.floor(Math.max(0,s.pos)/4)%4+1):'–';
-  if(sync)$('bpm').value=s.bpm.toFixed(1);
+  if(sync&&s.bpm>0)$('bpm').value=s.bpm.toFixed(1);
   $('lock').textContent=sync?(s.locked?'zaključano na '+s.bpm.toFixed(1)+' BPM':'čeka clock'):'';
   if(chainOn&&s.chain>=0&&s.chain!==show.c){show.c=s.chain;S.pat=unpack(flash[S.bank+'_'+chain[s.chain]]);drawChain();drawGrid()}}
 
@@ -181,7 +181,7 @@ const setBpm=v=>{v=num(v,120,10,500);setP(26,v);$('bpm').value=v};
 $('bpm').onchange=e=>setBpm(e.target.value);let taps=[];
 $('tap').onclick=()=>{const n=performance.now();if(n-taps.at(-1)>2000)taps=[];taps.push(n);taps=taps.slice(-6);if(taps.length>2)setBpm(Math.round(600000*(taps.length-1)/(n-taps[0]))/10)};
 let midi=null;
-if(isPlugin)$('sync').replaceChildren(el('option',{value:2,textContent:'DAW (host)'}),el('option',{value:0,textContent:'Interni'}));
+if(isPlugin)$('sync').replaceChildren(el('option',{value:2,textContent:'DAW'}),el('option',{value:0,textContent:'Interni'}));
 $('sync').onchange=async e=>{const v=+e.target.value;if(v===1){if(!await connect()){e.target.value=0;setSync(0);$('synchelp').hidden=false;$('synchelp').textContent='Ovaj prozor ne dozvoljava MIDI. Preuzmi SKUB.html iz projekta i otvori ga u Chrome-u ili Edge-u, ili koristi plugin.';return}}setSync(v)};
 function setSync(v){sync=v;cmd(C.SYNC,v);$('bpm').disabled=$('tap').disabled=!!v;$('lock').textContent='';if(!v){$('bpm').value=S.panel[26];cmd(C.RUN,0)}touch()}
 async function connect(){await audio();if(midi)return true;try{midi=await navigator.requestMIDIAccess()}catch{return false}midi.onstatechange=wire;wire();$('midib').hidden=true;$('midiin').hidden=false;return true}
@@ -257,7 +257,7 @@ const fit=()=>{const v=$('view'),k=Math.max(.6,Math.min(v.offsetWidth/1520,v.off
   $('rack').style.transform=`scale(${k})`;$('fit').style.width=Math.floor(1520*k)+'px';$('fit').style.height=Math.floor(840*k)+'px';res=Math.min(3,k*(devicePixelRatio||1));for(let t=0;t<TR;t++)drawLane(t);drawBig()};
 new ResizeObserver(fit).observe($('view'));
 if(isPlugin){const B=__JUCE__.backend;sync=2;$('sync').value=2;B.addEventListener('status',show);$('midib').hidden=true;B.addEventListener('midi',a=>a.forEach(m=>rec&&record(m[0],m[1],m[2],status?.running?m[3]:null)));B.addEventListener('params',a=>{a.forEach((v,i)=>{if(i<26)S.panel[i]=v});drawVoices()});
-  B.addEventListener('boot',b=>{let s={};try{user=JSON.parse(b.presets||'{}')||{}}catch{}try{s=JSON.parse(b.session||'{}')}catch{}if(s.flash)flash=s.flash;boot(s.session);if(s.session?.sync===0)sync=0;$('sync').value=sync;$('bpm').disabled=!!sync;if(!s.session)pushAll();cmd(C.SYNC,sync)});B.emitEvent('hello',{})}
+  B.addEventListener('boot',b=>{let s={};try{user=JSON.parse(b.presets||'{}')||{}}catch{}try{s=JSON.parse(b.session||'{}')}catch{}if(s.flash)flash=s.flash;boot(s.session);if(b.standalone)$('sync').options[0].textContent='MIDI clock';sync=s.session?(s.session.sync===0?0:2):b.standalone?0:2;$('sync').value=sync;$('bpm').disabled=!!sync;if(!s.session)pushAll();cmd(C.SYNC,sync)});B.emitEvent('hello',{})}
 else{user=LS.get('skub.user')||{};Object.assign(flash,LS.get('skub.flash')||{});$('rmode').value=LS.get('skub.rmode')||'pat';$('kmode').value=LS.get('skub.kmode')||'1';boot(LS.get('skub.session'));cloud()}
 if(/\btest\b/.test(location.hash))window.SK={S,C,cmd,flat,pack,unpack,fromFactory,FACTORY,get st(){return status},user,flash,get node(){return node}};
 }

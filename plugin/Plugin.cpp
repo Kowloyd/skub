@@ -199,7 +199,11 @@ struct Editor final : AudioProcessorEditor, private Timer
     explicit Editor (Processor& p) : AudioProcessorEditor (p), proc (p), web (options())
     {
         addAndMakeVisible (web);
-        setResizable (true, true); setResizeLimits (912, 504, 3040, 1680); getConstrainer()->setFixedAspectRatio (1520.0 / 840.0); setSize (1368, 756);   // 19 inch x 6U
+        setResizable (true, true); setResizeLimits (912, 504, 3040, 1680); getConstrainer()->setFixedAspectRatio (1520.0 / 840.0); 
+        int w = 1368;                                                                // 19 inch x 6U, but never larger than the screen
+        if (auto* d = Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            w = jlimit (912, 1368, jmin (d->userArea.getWidth() * 9 / 10, d->userArea.getHeight() * 85 / 100 * 1520 / 840));
+        setSize (w, w * 840 / 1520);
         web.goToURL (WebBrowserComponent::getResourceProviderRoot());
         startTimerHz (30);
     }
@@ -231,6 +235,7 @@ private:
         auto o = std::make_unique<DynamicObject>();
         { const ScopedLock l (proc.textLock); o->setProperty ("session", proc.session); }
         o->setProperty ("presets", Processor::presetFile().loadFileAsString());
+        o->setProperty ("standalone", proc.wrapperType == AudioProcessor::wrapperType_Standalone);
         version = proc.stateVersion; ready = true; std::fill (std::begin (sent), std::end (sent), -1.0f);
         web.emitEventIfBrowserIsVisible ("boot", var (o.release()));
     }

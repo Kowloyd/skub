@@ -53,6 +53,7 @@ jobs:
         if: runner.os == 'Windows' && !cancelled()
         shell: pwsh
         run: |
+          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2
           $p = Start-Process build/SKUB_artefacts/Release/Standalone/SKUB.exe -PassThru
           Start-Sleep 25
           if ($p.HasExited) { throw "SKUB.exe closed by itself, code $($p.ExitCode)" }
