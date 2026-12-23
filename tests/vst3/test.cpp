@@ -20,14 +20,15 @@ int main (int argc, char** argv)
 {
     ScopedJuceInitialiser_GUI gui;
     {
-        Processor p; Head h; p.setPlayHead (&h); p.prepareToPlay (48000, 512); fill (p);
+        // on the heap, as in a DAW: one processor is about 0.5 MB and Windows gives a program 1 MB of stack
+        auto pOwner = std::make_unique<Processor>(); auto& p = *pOwner; Head h; p.setPlayHead (&h); p.prepareToPlay (48000, 512); fill (p);
         auto a = play (p, h, 200, 512); check (rms (a) > 0.02f && finite (a), "DAW playing: sound, rms " + String (rms (a), 3));
         int bad = 0; for (int i = 0; i < 400; ++i) { if (i == 200) h.ppq = 4.0 * 7; const double q = h.ppq * 4 + 512 * h.bpm / 60 / 48000 * 4; play (p, h, 1, 512); if (p.engine.st.step[0] != (int) std::floor (q - 1e-6) % 16) ++bad; }
         check (bad <= 2, "step follows song position through a jump, off in " + String (bad) + " of 400 blocks");
         h.playing = false; play (p, h, 150, 512); auto s = play (p, h, 50, 512); check (rms (s) < 1e-4f, "DAW stopped: silent");
         p.command (skub::C_PARAM, 1, 0.77f, 0, 0); p.command (skub::C_LEN, 1, 7, 0, 0); { const ScopedLock l (p.textLock); p.session = "{\"x\":1}"; }
         MemoryBlock st; p.getStateInformation (st);
-        Processor q; Head h2; q.setPlayHead (&h2); q.setStateInformation (st.getData(), (int) st.getSize()); q.prepareToPlay (48000, 512);
+        auto qOwner = std::make_unique<Processor>(); auto& q = *qOwner; Head h2; q.setPlayHead (&h2); q.setStateInformation (st.getData(), (int) st.getSize()); q.prepareToPlay (48000, 512);
         auto r = play (q, h2, 200, 512); check (rms (r) > 0.02f, "project reopened, window never opened: sound, rms " + String (rms (r), 3));
         check (std::abs (q.params[1]->get() - 0.77f) < 1e-3f && q.engine.s.pat[skub::WORK][skub::TR * skub::ST * skub::NF + 1] == 7 && q.session == "{\"x\":1}", "knob, track length and session restored, " + String ((int) st.getSize()) + " bytes");
         q.setStateInformation ("garbage!", 8); q.setStateInformation (st.getData(), (int) st.getSize() / 2); check (std::abs (q.params[1]->get() - 0.77f) < 1e-3f, "damaged project data is ignored");

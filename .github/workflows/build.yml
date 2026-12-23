@@ -7,6 +7,10 @@ on:   # only by hand: Actions > Build SKUB > Run workflow
         type: choice
         options: [windows, macos, linux, all]
         default: windows
+      log_picture:
+        description: Also write the window picture into the log
+        type: boolean
+        default: false
 jobs:
   build:
     strategy:
@@ -46,7 +50,7 @@ jobs:
           V=build/SKUB_artefacts/Release/VST3/SKUB.vst3
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "$T" "$V"; else "$T" "$V"; fi
       - name: Open the window and take a picture
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !cancelled()
         shell: pwsh
         run: |
           $p = Start-Process build/SKUB_artefacts/Release/Standalone/SKUB.exe -PassThru
@@ -58,6 +62,12 @@ jobs:
           [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
           $b.Save("$pwd/window.png")
           Stop-Process $p
+          if ('${{ inputs.log_picture }}' -eq 'true') {
+            $w = 1100; $t = New-Object System.Drawing.Bitmap $b, $w, ([int]($w * $b.Height / $b.Width))
+            $m = New-Object System.IO.MemoryStream; $t.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            $x = [Convert]::ToBase64String($m.ToArray())
+            for ($i = 0; $i -lt $x.Length; $i += 1000) { "PIC " + $x.Substring($i, [Math]::Min(1000, $x.Length - $i)) }
+          }
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !cancelled()
         with: { name: window, path: window.png }
