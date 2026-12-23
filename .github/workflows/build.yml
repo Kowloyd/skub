@@ -1,21 +1,63 @@
 name: Build SKUB
-on: workflow_dispatch   # only by hand: Actions > Build SKUB > Run workflow
+on:   # only by hand: Actions > Build SKUB > Run workflow
+  workflow_dispatch:
+    inputs:
+      system:
+        description: Which system to build for
+        type: choice
+        options: [windows, macos, linux, all]
+        default: windows
 jobs:
   build:
-    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest, ubuntu-24.04] } }
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.system == 'windows' && '["windows-latest"]' || inputs.system == 'macos' && '["macos-latest"]' || inputs.system == 'linux' && '["ubuntu-24.04"]' || '["windows-latest","macos-latest","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: WebView2 SDK
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Register-PackageSource -Provider NuGet -Name nugetRepository -Location https://www.nuget.org/api/v2 -Force
-          Install-Package Microsoft.Web.WebView2 -Scope CurrentUser -RequiredVersion 1.0.1901.177 -Source nugetRepository -Force
+        run: nuget install Microsoft.Web.WebView2 -Version 1.0.1901.177 -OutputDirectory packages
       - name: Linux libraries
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libwebkit2gtk-4.1-dev libgtk-3-dev libglu1-mesa-dev
-      - run: cmake -S plugin -B build -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build --config Release --parallel
+        run: sudo apt-get update && sudo apt-get install -y xvfb libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libwebkit2gtk-4.1-dev libgtk-3-dev libglu1-mesa-dev
+      - name: Configure
+        run: cmake -S plugin -B build -DCMAKE_BUILD_TYPE=Release "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=${{ github.workspace }}/packages"
+      - name: Build
+        run: cmake --build build --config Release --parallel
       - uses: actions/upload-artifact@v4
-        with: { name: "SKUB-${{ runner.os }}", path: "build/SKUB_artefacts/Release/" }
+        with:
+          name: SKUB-${{ runner.os }}
+          path: |
+            build/SKUB_artefacts/Release/VST3/
+            build/SKUB_artefacts/Release/Standalone/
+            build/SKUB_artefacts/Release/AU/
+      - name: Build the host test
+        shell: bash
+        run: |
+          cmake -S tests/vst3 -B build-host -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="${GITHUB_WORKSPACE//\\//}/build/_deps/juce-src"
+          cmake --build build-host --config Release --parallel
+      - name: Play the finished VST3 in a host
+        shell: bash
+        run: |
+          T=$(find build-host/SkubHostTest_artefacts -type f \( -name SkubHostTest -o -name SkubHostTest.exe \) | head -1)
+          V=build/SKUB_artefacts/Release/VST3/SKUB.vst3
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "$T" "$V"; else "$T" "$V"; fi
+      - name: Open the window and take a picture
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process build/SKUB_artefacts/Release/Standalone/SKUB.exe -PassThru
+          Start-Sleep 25
+          if ($p.HasExited) { throw "SKUB.exe closed by itself, code $($p.ExitCode)" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$pwd/window.png")
+          Stop-Process $p
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with: { name: window, path: window.png }

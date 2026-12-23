@@ -13,7 +13,7 @@ Sekvencirani generator kvarova: 5 glasova, 8 traka, do 64 koraka. Rađen prema j
 ## Build
 - Web: `./build-web.sh` pravi `dist/SKUB.html` (clang, lld, python3).
 - Plugin: `cmake -S plugin -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release`. CMake sam preuzima JUCE 8.0.15. Na macOS nastaje universal binary (arm64 + x86_64).
-- Bez alata: na GitHub-u otvori Actions, Build SKUB, Run workflow. Pravi buildove za macOS, Windows i Linux. Ne pokreće se sam na push.
+- Bez alata: na GitHub-u otvori Actions, Build SKUB, Run workflow, pa izaberi sistem (podrazumijevano Windows). Build usput testira gotov VST3 u hostu. Ne pokreće se sam na push.
 - JUCE ima sopstvenu licencu (AGPLv3 ili komercijalna). Provjeri je prije prodaje zatvorenog plugina.
 
 - Test plugina: `cmake -S tests/vst3 -B build-host -DJUCE_DIR=putanja/do/JUCE && cmake --build build-host`, pa pokreni `SkubHostTest putanja/do/SKUB.vst3`.

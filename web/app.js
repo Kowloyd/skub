@@ -16,7 +16,7 @@ const unpack=c=>{const p=newPat();if(!c||!Array.isArray(c.t))return p;p.g=Math.r
 const flat=p=>{const a=new Float32Array(PSIZE);p.t.forEach((t,k)=>{t.s.forEach((s,i)=>a.set(s,(k*ST+i)*NF));a[TR*ST*NF+k]=t.len;a[TR*ST*NF+TR+k]=t.slew});a[PSIZE-1]=p.g;return a};
 const basePanel=()=>{const a=Array(40).fill(0);for(let v=0;v<5;v++){a[v*5]=.8;a[v*5+1]=a[v*5+2]=.5;a[v*5+4]=1}a[25]=.7;a[26]=120;a[28]=4;a[36]=1;return a};
 const fromFactory=f=>{const p=newPat(),a=basePanel();f.v.forEach((x,v)=>{a[v*5]=x[0];a[v*5+1]=x[1];a[v*5+2]=x[2];a[v*5+3]=f.o?f.o[v]:0;a[v*5+4]=f.m?f.m[v]:1});a[26]=f.bpm;(f.patch||[]).forEach((x,i)=>a[29+i]=x);p.g=f.glb||0;
-  for(const k in f.t){const {line,d,at,o}=f.t[k],t=p.t[k-1];t.len=o.len||16;t.slew=o.slew??1;let hit=0;[...line].forEach((ch,i)=>{if(ch<'1')return;const s=t.s[i];s[0]=1;s[1]=ch/9;for(const src of [d,at[i]||{}])for(const n in src)s[F.indexOf(n)]=src[n];if(o.notes)s[8]=.5+o.notes[hit++%o.notes.length]/48})}
+  for(const k in f.t){const {line,d,at,o}=f.t[k],t=p.t[k-1];t.len=o.len||16;t.slew=o.slew??1;let hit=0;[...line].forEach((ch,i)=>{if(ch<'1')return;const s=t.s[i];s[0]=1;s[1]=ch/9;if(f.swing&&i%2)s[3]=f.swing;for(const src of [d,at[i]||{}])for(const n in src)s[F.indexOf(n)]=src[n];if(o.notes)s[8]=.5+o.notes[hit++%o.notes.length]/48})}
   return {panel:a,pat:pack(p)}};
 let S={panel:basePanel(),pat:newPat(),bank:0,ptn:0,name:'',user:null},flash={},user={},sel=new Set([0]),trk=0,page=0,ctl=null,ctlMask=31,ctlVal=Array(NF).fill(null),clip=null,storeArm=false,chain=[],chainEdit=false,chainOn=false,status=null,sync=0,running=false,undo=[],redo=[],ready=false;
 const isPlugin=!!window.__JUCE__?.backend;
